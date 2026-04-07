@@ -42,10 +42,3 @@ export function useNotificationListener(onReceive?: (n: Notifications.Notificati
     return () => listenerRef.current?.remove();
   }, [onReceive]);
 }
-
-export async function scheduleLocalNotification(title: string, body: string) {
-  await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: true },
-    trigger: null, // immediate
-  });
-}

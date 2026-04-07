@@ -62,7 +62,7 @@ export default function AnnouncementsScreen() {
                     )}
                   </View>
                   <Text style={styles.cardTitle}>{a.title}</Text>
-                  <Text style={styles.cardContent}>{a.content}</Text>
+                  <Text style={styles.cardContent}>{a.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}</Text>
                 </View>
               </View>
             );

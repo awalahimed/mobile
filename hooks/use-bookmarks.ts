@@ -5,12 +5,10 @@ const KEY = 'uni_bookmarks';
 
 export function useBookmarks() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then(val => {
       if (val) setBookmarks(JSON.parse(val));
-      setLoaded(true);
     });
   }, []);
 
@@ -21,7 +19,7 @@ export function useBookmarks() {
 
   const toggle = useCallback(async (id: string) => {
     setBookmarks(prev => {
-      const next = prev.includes(id) ? prev.filter(b => b !== id) : [...prev, id];
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
       AsyncStorage.setItem(KEY, JSON.stringify(next));
       return next;
     });
@@ -29,5 +27,5 @@ export function useBookmarks() {
 
   const isBookmarked = useCallback((id: string) => bookmarks.includes(id), [bookmarks]);
 
-  return { bookmarks, toggle, isBookmarked, loaded };
+  return { bookmarks, toggle, isBookmarked, save };
 }

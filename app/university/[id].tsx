@@ -8,18 +8,26 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft, MapPin, Globe, Calendar, BookOpen,
   Star, ChevronRight, MessageSquare, ClipboardList,
+  Bookmark, GitCompare, Images, HelpCircle, TrendingDown,
 } from 'lucide-react-native';
 import { Colors, Spacing, Radius, Shadow } from '@/constants/theme';
-import { Id } from '@/convex/_generated/dataModel';
+import type { Id } from '@/convex/_generated/dataModel';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
+import { useBookmarks } from '@/hooks/use-bookmarks';
+import { useCompare } from '@/hooks/use-compare';
 
-type Tab = 'departments' | 'reviews' | 'requirements';
+type Tab = 'departments' | 'reviews' | 'requirements' | 'gallery' | 'faqs' | 'cutoff';
 
 export default function UniversityDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('departments');
+  const { toggle: toggleBookmark, isBookmarked } = useBookmarks();
+  const { toggle: toggleCompare, isInCompare, compareList, isFull } = useCompare();
+
+  const bookmarked = isBookmarked(id);
+  const inCompare = isInCompare(id);
 
   const university = useQuery(api.universities.get, { id: id as Id<'universities'> });
   const departments = useQuery(api.departments.listByUniversity, { universityId: id as Id<'universities'> });
@@ -30,6 +38,9 @@ export default function UniversityDetailScreen() {
   const requirements = useQuery(api.admissionRequirements.listByUniversity, {
     universityId: id as Id<'universities'>,
   });
+  const images = useQuery(api.universityImages.listByUniversity, { universityId: id as Id<'universities'> });
+  const faqs = useQuery(api.faqs.listByUniversity, { universityId: id as Id<'universities'> });
+  const cutoff = useQuery(api.cutoffHistory.listByUniversity, { universityId: id as Id<'universities'> });
 
   if (!university) {
     return (
@@ -62,7 +73,37 @@ export default function UniversityDetailScreen() {
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <ArrowLeft size={20} color="#fff" />
           </TouchableOpacity>
+          {/* Bookmark + Compare */}
+          <View style={styles.heroActions}>
+            <TouchableOpacity
+              style={[styles.heroActionBtn, bookmarked && styles.heroActionBtnActive]}
+              onPress={() => toggleBookmark(id as Id<'universities'>)}
+            >
+              <Bookmark size={18} color={bookmarked ? Colors.primary : '#fff'} fill={bookmarked ? Colors.primary : 'none'} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.heroActionBtn, inCompare && styles.heroActionBtnActive]}
+              onPress={() => toggleCompare(id)}
+              disabled={isFull && !inCompare}
+            >
+              <GitCompare size={18} color={inCompare ? Colors.primary : isFull && !inCompare ? Colors.textMuted : '#fff'} />
+            </TouchableOpacity>
+          </View>
         </View>
+
+        {/* Compare bar */}
+        {compareList.length > 0 && (
+          <TouchableOpacity
+            style={styles.compareBar}
+            onPress={() => router.push(`/compare?ids=${compareList.join(',')}`)}
+          >
+            <GitCompare size={16} color="#fff" />
+            <Text style={styles.compareBarText}>
+              Compare {compareList.length} {compareList.length === 1 ? 'university' : 'universities'}
+              {compareList.length < 2 ? ' — add more' : ' →'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Info card */}
         <View style={styles.infoCard}>
@@ -114,37 +155,38 @@ export default function UniversityDetailScreen() {
         </View>
 
         {/* Tabs */}
-        <View style={styles.tabsContainer}>
-          {([
-            { key: 'departments', label: 'Departments', icon: BookOpen, count: departments?.length },
-            { key: 'reviews', label: 'Reviews', icon: MessageSquare, count: reviews?.length },
-            { key: 'requirements', label: 'Requirements', icon: ClipboardList, count: requirements?.length },
-          ] as const).map(t => (
-            <TouchableOpacity
-              key={t.key}
-              style={[styles.tabBtn, tab === t.key && styles.tabBtnActive]}
-              onPress={() => setTab(t.key)}
-            >
-              <t.icon size={15} color={tab === t.key ? Colors.primary : Colors.textMuted} />
-              <Text style={[styles.tabLabel, tab === t.key && styles.tabLabelActive]}>
-                {t.label}
-                {t.count !== undefined ? ` (${t.count})` : ''}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll}>
+          <View style={styles.tabsContainer}>
+            {([
+              { key: 'departments', label: 'Depts', icon: BookOpen, count: departments?.length },
+              { key: 'gallery', label: 'Gallery', icon: Images, count: images?.length },
+              { key: 'reviews', label: 'Reviews', icon: MessageSquare, count: reviews?.length },
+              { key: 'requirements', label: 'Admission', icon: ClipboardList, count: requirements?.length },
+              { key: 'cutoff', label: 'Cut-off', icon: TrendingDown, count: cutoff?.length },
+              { key: 'faqs', label: 'FAQs', icon: HelpCircle, count: faqs?.length },
+            ] as const).map(t => (
+              <TouchableOpacity
+                key={t.key}
+                style={[styles.tabBtn, tab === t.key && styles.tabBtnActive]}
+                onPress={() => setTab(t.key)}
+              >
+                <t.icon size={14} color={tab === t.key ? Colors.primary : Colors.textMuted} />
+                <Text style={[styles.tabLabel, tab === t.key && styles.tabLabelActive]}>
+                  {t.label}{t.count !== undefined ? ` (${t.count})` : ''}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
 
         {/* Tab content */}
         <View style={styles.tabContent}>
-          {tab === 'departments' && (
-            <DepartmentsTab departments={departments} universityId={id} />
-          )}
-          {tab === 'reviews' && (
-            <ReviewsTab reviews={reviews} />
-          )}
-          {tab === 'requirements' && (
-            <RequirementsTab requirements={requirements} departments={departments} />
-          )}
+          {tab === 'departments' && <DepartmentsTab departments={departments} universityId={id} />}
+          {tab === 'gallery' && <GalleryTab images={images} />}
+          {tab === 'reviews' && <ReviewsTab reviews={reviews} />}
+          {tab === 'requirements' && <RequirementsTab requirements={requirements} departments={departments} />}
+          {tab === 'cutoff' && <CutoffTab cutoff={cutoff} departments={departments} />}
+          {tab === 'faqs' && <FaqsTab faqs={faqs} />}
         </View>
 
         <View style={{ height: 32 }} />
@@ -260,8 +302,118 @@ function RequirementsTab({ requirements, departments }: { requirements: any[] | 
   );
 }
 
-function LoadingView() {
+function GalleryTab({ images }: { images: any[] | undefined }) {
+  const [active, setActive] = useState(0);
+  if (!images) return <LoadingView />;
+  if (images.length === 0) return <EmptyView message="No gallery images yet." />;
   return (
+    <View>
+      <Image source={{ uri: images[active]?.url }} style={galleryStyles.main} resizeMode="cover" />
+      {images[active]?.caption && <Text style={galleryStyles.caption}>{images[active].caption}</Text>}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={galleryStyles.thumbRow}>
+        {images.map((img, i) => (
+          <TouchableOpacity key={img._id} onPress={() => setActive(i)}>
+            <Image source={{ uri: img.url }} style={[galleryStyles.thumb, i === active && galleryStyles.thumbActive]} />
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const galleryStyles = StyleSheet.create({
+  main: { width: '100%', height: 220, borderRadius: Radius.lg, marginBottom: 8 },
+  caption: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center', marginBottom: 10 },
+  thumbRow: { marginBottom: 8 },
+  thumb: { width: 64, height: 64, borderRadius: Radius.md, marginRight: 8, opacity: 0.6 },
+  thumbActive: { opacity: 1, borderWidth: 2, borderColor: Colors.primary },
+});
+
+function FaqsTab({ faqs }: { faqs: any[] | undefined }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!faqs) return <LoadingView />;
+  if (faqs.length === 0) return <EmptyView message="No FAQs yet." />;
+  return (
+    <View style={styles.tabList}>
+      {faqs.map(f => (
+        <TouchableOpacity key={f._id} style={faqStyles.item} onPress={() => setOpen(open === f._id ? null : f._id)}>
+          <View style={faqStyles.qRow}>
+            <Text style={faqStyles.q}>{f.question}</Text>
+            <Text style={faqStyles.arrow}>{open === f._id ? '▲' : '▼'}</Text>
+          </View>
+          {open === f._id && <Text style={faqStyles.a}>{f.answer}</Text>}
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
+const faqStyles = StyleSheet.create({
+  item: {
+    backgroundColor: Colors.surface, borderRadius: Radius.lg,
+    padding: Spacing.lg, marginBottom: Spacing.sm,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  qRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  q: { fontSize: 14, fontWeight: '700', color: Colors.text, flex: 1, marginRight: 8 },
+  arrow: { fontSize: 12, color: Colors.textMuted },
+  a: { fontSize: 14, color: Colors.textSecondary, lineHeight: 21, marginTop: 10 },
+});
+
+function CutoffTab({ cutoff, departments }: { cutoff: any[] | undefined; departments: any[] | undefined }) {
+  if (!cutoff) return <LoadingView />;
+  if (cutoff.length === 0) return <EmptyView message="No cut-off history yet." />;
+  const getDeptName = (id: string) => departments?.find(d => d._id === id)?.name ?? 'Unknown';
+  const grouped = cutoff.reduce((acc: Record<string, any[]>, h) => {
+    if (!acc[h.departmentId]) acc[h.departmentId] = [];
+    acc[h.departmentId].push(h);
+    return acc;
+  }, {});
+  return (
+    <View style={styles.tabList}>
+      {Object.entries(grouped).map(([deptId, entries]) => {
+        const sorted = [...entries].sort((a, b) => a.academicYear.localeCompare(b.academicYear));
+        const max = Math.max(...sorted.map(e => e.cutoffScore));
+        return (
+          <View key={deptId} style={cutoffStyles.card}>
+            <Text style={cutoffStyles.deptName}>{getDeptName(deptId)}</Text>
+            <View style={cutoffStyles.barsWrap}>
+              {sorted.map(e => {
+                const pct = (e.cutoffScore / max) * 100;
+                return (
+                  <View key={e._id} style={cutoffStyles.barRow}>
+                    <Text style={cutoffStyles.yearLabel}>{e.academicYear.split('/')[0]}</Text>
+                    <View style={cutoffStyles.barBg}>
+                      <View style={[cutoffStyles.barFill, { width: `${pct}%` as any }]} />
+                    </View>
+                    <Text style={cutoffStyles.scoreLabel}>{e.cutoffScore}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const cutoffStyles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.surface, borderRadius: Radius.lg,
+    padding: Spacing.lg, marginBottom: Spacing.md,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  deptName: { fontSize: 14, fontWeight: '700', color: Colors.text, marginBottom: Spacing.md },
+  barsWrap: { gap: 8 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  yearLabel: { width: 36, fontSize: 11, color: Colors.textMuted, fontWeight: '600' },
+  barBg: { flex: 1, height: 20, backgroundColor: Colors.background, borderRadius: Radius.full, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: Colors.primary, borderRadius: Radius.full },
+  scoreLabel: { width: 36, fontSize: 12, fontWeight: '700', color: Colors.primary, textAlign: 'right' },
+});
+
+function LoadingView() {  return (
     <View style={styles.loadingBox}>
       <Text style={styles.loadingText}>Loading...</Text>
     </View>
@@ -288,6 +440,20 @@ const styles = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19,
     backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',
   },
+  heroActions: {
+    position: 'absolute', top: 16, right: 16,
+    flexDirection: 'row', gap: 8,
+  },
+  heroActionBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',
+  },
+  heroActionBtnActive: { backgroundColor: 'rgba(255,255,255,0.9)' },
+  compareBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: Colors.primary, paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md,
+  },
+  compareBarText: { color: '#fff', fontWeight: '600', fontSize: 13 },
   infoCard: {
     backgroundColor: Colors.surface, margin: Spacing.xl,
     borderRadius: Radius.lg, padding: Spacing.xl,
@@ -310,15 +476,16 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, color: Colors.textSecondary, lineHeight: 21, marginBottom: Spacing.md },
   websiteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   websiteText: { fontSize: 13, color: Colors.primary },
+  tabsScroll: { marginHorizontal: Spacing.xl, marginBottom: Spacing.md },
   tabsContainer: {
-    flexDirection: 'row', backgroundColor: Colors.surface,
-    marginHorizontal: Spacing.xl, borderRadius: Radius.lg,
+    flexDirection: 'row',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     borderWidth: 1, borderColor: Colors.border, overflow: 'hidden',
-    marginBottom: Spacing.md,
   },
   tabBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 4, paddingVertical: Spacing.md,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 4, paddingVertical: Spacing.md, paddingHorizontal: Spacing.md,
   },
   tabBtnActive: { backgroundColor: Colors.primaryLight, borderBottomWidth: 2, borderBottomColor: Colors.primary },
   tabLabel: { fontSize: 11, color: Colors.textMuted, fontWeight: '500' },

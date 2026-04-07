@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, Search, Bell, Calculator } from 'lucide-react-native';
+import { Home, Search, Bell, Calculator, Bookmark } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
 
 export default function TabLayout() {
@@ -15,7 +15,7 @@ export default function TabLayout() {
           height: 60,
           paddingBottom: 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
@@ -40,9 +40,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="bookmarks"
+        options={{
+          title: 'Saved',
+          tabBarIcon: ({ color, size }) => <Bookmark size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="announcements"
         options={{
-          title: 'Announcements',
+          title: 'News',
           tabBarIcon: ({ color, size }) => <Bell size={size} color={color} />,
         }}
       />
